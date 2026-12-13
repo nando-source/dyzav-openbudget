@@ -35,9 +35,55 @@ def audit(record):
     return {'id':record['id'],'flags':flags,'interpretation':'Screening only; requires human review.'}
 
 
-if __name__ == '__main__':
-    with open(sys.argv[1], encoding='utf-8') as f:
-        payload = json.load(f)
-    if payload.get('synthetic') is not True:
+def audit_dataset(payload):
+    """Validate the synthetic dataset envelope and audit all records or none."""
+    if not isinstance(payload, dict) or payload.get('synthetic') is not True:
         raise ValueError('Prototype accepts only explicitly synthetic datasets')
-    print(json.dumps([audit(r) for r in payload['records']], indent=2))
+    records = payload.get('records')
+    if not isinstance(records, list):
+        raise ValueError('records must be a list')
+    seen = set()
+    results = []
+    for index, record in enumerate(records):
+        if not isinstance(record, dict):
+            raise ValueError(f'records[{index}] must be an object')
+        record_id = record.get('id')
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise ValueError(f'records[{index}].id must be a nonempty string')
+        if record_id in seen:
+            raise ValueError(f'records[{index}].id is duplicated')
+        seen.add(record_id)
+        try:
+            results.append(audit(record))
+        except (ValueError, ArithmeticError) as exc:
+            raise ValueError(f'records[{index}]: {exc}') from exc
+    return results
+
+
+def unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f'Duplicate JSON key: {key}')
+        result[key] = value
+    return result
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1:
+        print('Usage: python audit.py DATASET.json', file=sys.stderr)
+        return 2
+    try:
+        with open(args[0], encoding='utf-8') as f:
+            payload = json.load(f, object_pairs_hook=unique_keys)
+        results = audit_dataset(payload)
+    except (OSError, ValueError) as exc:
+        print(f'Error: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(results, indent=2))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

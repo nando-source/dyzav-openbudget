@@ -15,6 +15,10 @@ python audit.py examples/synthetic.json
 python -m unittest discover -s tests -v
 ```
 
+The CLI validates the synthetic dataset envelope, rejects duplicate record IDs and JSON keys, and exits with status 2 on invalid input without emitting partial results. Missing amounts remain missing, not zero.
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 See [research](docs/research.md), [methodology](docs/methodology.md), [transparency protocol](docs/transparency.md) and [roadmap](docs/roadmap.md).
 
 ## Español
